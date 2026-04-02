@@ -1,0 +1,621 @@
+<!DOCType html><html>
+<head><meta charset="UTF-8"><title>Burraco 1.0</title></head>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  /*      ██████ ███████ ███████     */
+  /*     ██      ██      ██          */
+  /*     ██      ███████ ███████     */
+  /*     ██           ██      ██     */
+  /*      ██████ ███████ ███████     */
+
+  @import url(https://fonts.bunny.net/css?family=roboto-condensed:400,400i,700,700i,900,900i|roboto-mono:400,400i,700,700i);
+  
+  /* BASIC */
+  body {padding: 0; margin: 0; background: #ddd;}
+  body * {font-family: "Roboto Condensed","Arial Narrow",Arial,sans-serif; font-size: 1rem;}
+  body * {box-sizing: border-box;}
+  body * {corner-shape: squircle; border-radius: 0.3rem;}
+
+  .♥:after {content: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' height='16' viewBox='-1 -1 18 18'><path d='M10 1C16-1 18 4 8 16-2 5 0-1 6 1 10 4 6 4 10 1' fill='%23e04'/></svg>");}
+  .♦:after {content: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' height='16' viewBox='-1 -1 18 18'><path d='M8 0c9 12 9 4 0 16C-1 4-1 12 8 0' fill='%23e40'/></svg>");}
+  .♣:after {content: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' height='16' viewBox='-1 -1 18 18'><path d='M7 10c-9 7-9-9 0-2-8-10.5 10-10.5 2 0 9-7 9 9 0 2l1 6h-4' fill='%23040'/></svg>");}
+  .♠:after {content: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' height='16' viewBox='-1 -1 18 18'><path d='M7 11c-8 5-8 0 1-11 9 11 9 16 1 11l1 5-4 0' fill='%23005'/></svg>");}
+  .☻:after {content: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' height='16' viewBox='-10 -10 180 180'><path d='M80 0a80 80 90 10.01 0M64 58c15-53 17-53 32 0 54-2 55 0 10 30 19 52 17 53-26 19-43 34-45 33-26-19-45-30-44-32 10-30z' fill='%23000'/></svg>");}
+  
+  body {display: flex; justify-content: center;}
+
+  .card {background:#fff; border:1pt solid #888;}
+  .back>.card {color:#fff0; border:0.7rem double #0002 ;&:after{content:""} &.r{background-color:#faa;} &.b{background-color:#aaf;} }
+  .card.empty {opacity: 10%;} 
+
+  .card.selected {transform: translateY(-0.2rem); box-shadow: 0 0.2rem 0.3rem #888, 0 0.3rem 0.1rem #888;}  
+
+  /* --------------------------------------------------------------------------------------------------------- */
+
+  #game-page {position:absolute; width:100%; height:100%; display:flex; flex-direction:column; justify-content:space-around;}
+  #game-page {padding:4pt;}
+  #game-page>* {display:flex;}
+  #p1h, #p2h, #p1t, #p2t, #tbl {justify-content:center;}
+  #p1t, #p2t {flex-grow:1;}
+  #discard-btn, #meld-btn {position:absolute; display:none;}
+
+  #pile:hover     {filter:drop-shadow(0 0 6pt #fff); position:relative; z-index:99;
+    &:before {content:"Pesca dal mazzo";  position:absolute; top:-1.6rem; left:-1.8rem; width:100pt;}}
+  #discards:hover {filter:drop-shadow(0 0 6pt #fff); position:relative; z-index:99;
+    &:before {content:"Pesca gli scarti"; position:absolute; top:-1.6rem; left:-1.8rem; width:100pt;}}
+  
+  .meld.wrapper {display:flex; flex-direction:column; justify-content:center;}
+
+  .card, .pile {display:inline-block; position:relative; width:2.5rem; height:4rem; margin:0.1rem; padding:0.2rem 0.3rem;}
+  .hori>.card:not(:first-child) {margin-left:-0.6rem;}
+  #p2h> :not(:first-child) {margin-left:-1.4rem;} 
+  #discards> :not(:first-child) {margin-left:-1.4rem;} 
+  .hori>.card:after {scale:90%; position:absolute; left:0.1rem; top:1.5rem;}
+  .vert>.card:not(:first-child) {margin-top:-2.7rem;}
+  .vert>.card:after {scale:85%; position:absolute;}
+  .☻ {font-weight:700;}
+
+  /* --------------------------------------------------------------------------------------------------------- */
+
+  #pin-overlay {position:absolute; width:100%; height:100%; background:#eee;}
+  #pin-input {margin:0.2rem; width:calc(100% - 0.4rem); font-size:2rem; text-align:center;}
+  #pinpad {max-width:200pt; max-height:300pt; aspect-ratio:1; margin:auto; margin-top:calc(50vh - 100pt)}
+  .pin-btn {margin:0.2rem; width:30%; height:22%;}
+
+
+  /* .wrapper {background:#fff4; box-shadow:0 0 0.3rem #ccc;} */
+ 
+</style>
+<body>
+  <!--    ██   ██ ████████ ███    ███ ██        -->
+  <!--    ██   ██    ██    ████  ████ ██        -->
+  <!--    ███████    ██    ██ ████ ██ ██        -->
+  <!--    ██   ██    ██    ██  ██  ██ ██        -->
+  <!--    ██   ██    ██    ██      ██ ███████   -->
+  <div id="game-page">
+    <div id="p2h" class="wrapper hori back"><!-- OPPONENT'S CARDS --></div>
+    <div id="p2t" class="table wrapper">
+      <div class="p2 meld wrapper vert"><!-- OPPONENT'S MELDS --></div>
+    </div>
+    <div id="tbl" class="table wrapper">
+      <div id="pile" class="wrapper back"><!-- PILE'S 1st CARD --></div>
+      <div id="discards" class="discards hori"><!-- DISCARDS --></div>
+    </div>
+    <div id="p1t" class="table wrapper">
+      <div class="p1 meld wrapper vert"><!-- PLAYER'S MELDS --></div>
+    </div>
+    <div id="p1h" class="wrapper hori"><!-- PLAYER'S HAND --></div>
+    <button id="discard-btn" onclick="GM('please discard')">Scarta</button>
+    <button id="meld-btn" onclick="GM('please meld')">Combina</button>
+  </div> <!-- end of game-page -->
+  
+  <div id="pin-overlay">
+    <div id="pinpad">
+      <input id="pin-input" placeholder="Enter P1 pin"></input>
+      <button id="b1" class="pin-btn" onclick="pinManager(this)">1</button>
+      <button id="b2" class="pin-btn" onclick="pinManager(this)">2</button>
+      <button id="b3" class="pin-btn" onclick="pinManager(this)">3</button>
+      <button id="b4" class="pin-btn" onclick="pinManager(this)">4</button>
+      <button id="b5" class="pin-btn" onclick="pinManager(this)">5</button>
+      <button id="b6" class="pin-btn" onclick="pinManager(this)">6</button>
+      <button id="b7" class="pin-btn" onclick="pinManager(this)">7</button>
+      <button id="b8" class="pin-btn" onclick="pinManager(this)">8</button>
+      <button id="b9" class="pin-btn" onclick="pinManager(this)">9</button>
+      <button id="bx" class="pin-btn" onclick="pinManager(this)">Del</button>
+      <button id="b0" class="pin-btn" onclick="pinManager(this)">0</button>
+      <button id="bv" class="pin-btn" onclick="pinManager(this)">Ok</button>
+    </div>
+  </div> <!-- end of pin-overlay -->
+
+  
+  <script>
+    //      ██ ███████     ██    ██  █████  ██████  ███████ 
+    //      ██ ██          ██    ██ ██   ██ ██   ██ ██      
+    //      ██ ███████     ██    ██ ███████ ██████  ███████ 
+    // ██   ██      ██      ██  ██  ██   ██ ██   ██      ██ 
+    //  █████  ███████       ████   ██   ██ ██   ██ ███████     
+    
+    let log = "";
+    let draggedCard;
+
+    let pileArr = shuffle(Math.floor(Math.random()*100)); 
+    let handArr = [pileArr.splice(0,13), pileArr.splice(0,13)];
+    let tableArr = [[],[]];
+    let pozzettiArr = [pileArr.splice(0,11), pileArr.splice(0,11)];
+    let discardsArr = pileArr.splice(0,1);
+    
+    // GAME STATE
+    let CP=1, CS="pin";
+    let TOUCH;
+    let PIN=[123,456]
+    
+               
+    //███    ███ ███████ ████████ ██   ██  ██████  ██████  ███████ 
+    //████  ████ ██         ██    ██   ██ ██    ██ ██   ██ ██      
+    //██ ████ ██ █████      ██    ███████ ██    ██ ██   ██ ███████ 
+    //██  ██  ██ ██         ██    ██   ██ ██    ██ ██   ██      ██ 
+    //██      ██ ███████    ██    ██   ██  ██████  ██████  ███████ 
+
+    // STRING METHODS *****************************************************************************
+    𝐒𝐓𝐑 = String.prototype;
+    𝐒𝐓𝐑.escSpc = function(rep="") {return this.replace(/ /g, rep)}
+
+    // ARRAY METHODS ******************************************************************************
+    𝐀𝐑𝐑 = Array.prototype;
+    𝐀𝐑𝐑.has = function(p) {return this.indexOf(p) != -1}
+    𝐀𝐑𝐑.uniques = function() {return [...new Set(this)]}
+    
+
+    // WEB ELEMENTS METHODS ***********************************************************************
+    𝐖𝐄𝐁 = HTMLElement.prototype;
+    𝐖𝐄𝐁.app = function(...p) {p.forEach( el=> this.append(el)); return this}
+    𝐖𝐄𝐁.pre = function(...p) {p.forEach( el=> this.prepend(el)); return this}
+    𝐖𝐄𝐁.reset = function(...p) {this.textContent=''; return this}
+    
+    𝐖𝐄𝐁.qs = function(selector) {return this.querySelector(selector)}
+    𝐖𝐄𝐁.qsa = function(selector) {return this.querySelectorAll(selector)}
+    
+    𝐖𝐄𝐁.on = function(type,handler,...params) {this.addEventListener(type, function(event) {handler(event,...params);}); return this}
+    𝐖𝐄𝐁.DOlet = function() {this.on("dragover", e=>e.preventDefault()); return this}
+    
+    𝐖𝐄𝐁.set_data = function(p,v) {this.setAttribute("data-"+p, v); return this}
+    𝐖𝐄𝐁.get_data = function(p) {return this.getAttribute("data-"+p)}
+    
+    𝐖𝐄𝐁.draggable_ = function(bool=true) {this.draggable = bool; return this}
+    𝐖𝐄𝐁.set_editable = function(bool=true) {this.contentEditable = bool; return this}
+    𝐖𝐄𝐁.set_id = function(id) {this.id = id; return this}
+
+
+
+
+    //███████ ██    ██ ███    ██  ██████ ███████   
+    //██      ██    ██ ████   ██ ██      ██        
+    //█████   ██    ██ ██ ██  ██ ██      ███████   
+    //██      ██    ██ ██  ██ ██ ██           ██   
+    //██       ██████  ██   ████  ██████ ███████
+
+
+    // TYPE FUNCTIONS *****************************************************************************
+
+    function t(p) {
+      let ret = typeof(p);
+      return ret=="object"? (p.constructor==Array? "arr": "obj"):
+             ret=="string"? (!p? "nul": "str"): ret;
+    }
+    
+    function a(str) {return str.split(" ")};
+    function s(str) {return str.split("")};
+
+    function mult_arrays(a1, a2, af=[]) {a1.forEach( i=> af.push(...a2.map( j=> j+i ))); return af};
+
+    function prng(seed) {
+      var x = Math.sin(seed++) * 10000; 
+      return x - Math.floor(x);
+    }
+
+    function arr_shuffle(arr, seed) {
+      var m=arr.length, t, i;
+      while (m) {i=Math.floor(prng(seed++)*m--); t=arr[m]; arr[m]=arr[i]; arr[i]=t;}
+      return arr;
+    }
+    
+    
+    // WEB ELEMENTS *******************************************************************************
+
+    function _wel(type="div", classes="", text="") {
+      let WEl = document.createElement(type);
+      if (classes && t(classes)=="str") {WEl.classList.add(classes)};
+      if (classes && t(classes)=="arr") {classes.forEach(c=>c?WEl.classList.add(c.escSpc()):{})};
+      if (text) {WEl.innerText = text};
+      return WEl;
+    }
+
+    const _div=(...p)=> _wel("div", ...p);
+    const _span=(...p)=> _wel("span", ...p);
+    const _input=(...p)=> _wel("input", ...p);
+    const _button=(...p)=> _wel("button", ...p);
+    
+    const dqs=(selector)=> document.querySelector(selector)
+    const dqsa=(selector)=> document.querySelectorAll(selector)
+    
+    
+    // CARDS FUNCTIONS *****************************************************************************
+
+    const _card=(id, side="f", drag=0)=> _div(["card", ...s(id), (side=="b"?"back":"")], id[0]=="☻"? "J": id[0]).set_id(id).draggable_(drag);
+
+
+    // GAME MGMT: makeDecks, shuffleDecks, stateManager
+
+    const makeDecks=()=> [...mult_arrays(s("rb"), mult_arrays(s("♥♦♣♠"), s("A23456789XJQK"))), ...a("☻0r ☻1r ☻0b ☻1b")];
+    
+    function shuffle(seed) {
+      log += `shuffle(${seed}); `;
+      return arr_shuffle(a("A♥r 2♥r 3♥r 4♥r 5♥r 6♥r 7♥r 8♥r 9♥r X♥r J♥r Q♥r K♥r A♦r 2♦r 3♦r 4♦r 5♦r 6♦r 7♦r 8♦r 9♦r X♦r J♦r Q♦r K♦r A♣r 2♣r 3♣r 4♣r 5♣r 6♣r 7♣r 8♣r 9♣r X♣r J♣r Q♣r K♣r A♠r 2♠r 3♠r 4♠r 5♠r 6♠r 7♠r 8♠r 9♠r X♠r J♠r Q♠r K♠r A♥b 2♥b 3♥b 4♥b 5♥b 6♥b 7♥b 8♥b 9♥b X♥b J♥b Q♥b K♥b A♦b 2♦b 3♦b 4♦b 5♦b 6♦b 7♦b 8♦b 9♦b X♦b J♦b Q♦b K♦b A♣b 2♣b 3♣b 4♣b 5♣b 6♣b 7♣b 8♣b 9♣b X♣b J♣b Q♣b K♣b A♠b 2♠b 3♠b 4♠b 5♠b 6♠b 7♠b 8♠b 9♠b X♠b J♠b Q♠b K♠b ☻0r ☻1r ☻0b ☻1b"), seed);
+    }
+    
+
+    //  ██████   █████  ███    ███ ███████     ███    ███  █████  ███    ██  █████   ██████  ███████ ██████  
+    // ██       ██   ██ ████  ████ ██          ████  ████ ██   ██ ████   ██ ██   ██ ██       ██      ██   ██ 
+    // ██   ███ ███████ ██ ████ ██ █████       ██ ████ ██ ███████ ██ ██  ██ ███████ ██   ███ █████   ██████  
+    // ██    ██ ██   ██ ██  ██  ██ ██          ██  ██  ██ ██   ██ ██  ██ ██ ██   ██ ██    ██ ██      ██   ██ 
+    //  ██████  ██   ██ ██      ██ ███████     ██      ██ ██   ██ ██   ████ ██   ██  ██████  ███████ ██   ██ 
+    
+    function GM(request, param) {
+      console.log("gm", request, param); 
+      if (!request && !param) {setState()};
+      // pin
+      if (CS=="pin" && request=="please evaluate pin" && param) {
+        dqs("#pin-input").value="";
+        if (param==PIN[CP-1]) {
+          setState(CP, "draw");
+        } 
+      }
+      // draw
+      if (CS=="draw" && request=="please draw from" && (param==pileArr || param==discardsArr)) {
+        draw(param);
+        setState(CP,"play");
+      }
+      // play
+      if (CS=="play") {
+        if (request=="please meld" && tryMeld()) {
+          tryPozzettoAndVictory();
+          setState();
+        } else
+        if (request=="please try attach" && tryAttach(param)) {
+          tryPozzettoAndVictory();
+          setState();
+        } else
+        if (request=="please discard" && tryDiscard()) {
+          let won = tryPozzettoAndVictory();
+          if (won) {setState()} else {setState(3-CP, "pin")};
+        }
+      }
+      // select
+      if (request=="please select" && isCard(param) && isInPlayerHand(param)) {
+        param.classList.toggle("selected");
+        _redrawButtons();
+      }
+      
+
+
+      // helper funcs ████████████████████████████████████████████████████████████████████
+      function isCard(param) {return param instanceof HTMLElement;}
+      function isInPlayerHand(param) {return dqs("#p1h").contains(param)}
+      function setState(newPlayer=CP, newState=CS) {
+        if (!newPlayer || !newState) {return}
+        CP=newPlayer; CS=newState;
+        if (newState!="pin") {
+          dqs("#pin-overlay").style.display="none"
+        } else {
+          setTimeout(()=> {
+            dqs("#pin-input").placeholder = "Enter P"+newPlayer+" pin";
+            dqs("#pin-overlay").style.display="unset";
+            [handArr, tableArr].forEach(arr=> arr.push(...arr.splice(0,1))); 
+          }, 500)
+        }
+        _redrawCards();
+        _redrawButtons();
+      }
+    }    
+
+    //  ██████████████████████████████████████████████████████████████████████████████████████████████████████
+    //  ██████████████████████████████████████████████████████████████████████████████████████████████████████
+    //  ██████████████████████████████████████████████████████████████████████████████████████████████████████
+
+    // helper func to GM
+    function pinManager(btn) {
+      let _input = dqs("#pin-input");
+      if ("0123456789".match(btn.innerText)) {_input.value += btn.innerText;} else
+      if (btn.innerText == "Del") {_input.value = _input.value.slice(0,-1);} else
+      if (btn.innerText == "Ok") {GM("please evaluate pin", _input.value);}
+    }
+    
+    function tryDiscard() {
+      // prevent if more than one card is selected
+      if (dqsa("#p1h .card.selected").length!=1) {return 0};
+      let card = dqs("#p1h .card.selected");
+      let index = handArr[0].indexOf(card.id);
+      if (index==-1) {return 0};
+      discardsArr.push(...handArr[0].splice(index,1));
+      return 1;
+    }
+    
+    function tryAttach(e) {
+      let cardId = e.target.id;
+
+      let weldMel;
+      try {meldWel = document.elementFromPoint(e.clientX, e.clientY).closest(".meld")}
+      catch {meldWel = document.elementFromPoint(...TOUCH).closest(".meld")};
+
+      let meldIds = Array.from(meldWel.children).map(c=>c.id);
+      let meldArr = tableArr[0].find(m=> !m.indexOf(meldIds[0]));
+
+      let above = isValidMeld([cardId, ...meldIds]);
+      let under = isValidMeld([...meldIds, cardId]);
+      if (above && under) {above = confirm("OK → Attacca sopra\nCancel → Attacca sotto");}
+
+      if (above) {
+        meldArr.unshift(cardId);
+        removeCardFromHand();
+        return 1;
+      }
+      if (under) {
+        meldArr.push(cardId);
+        removeCardFromHand();
+        return 1;
+      }
+      // replace pinella
+      if (isValidMeld(meldArr)!="dirty flush") {return 0};
+      let pinellaI = pinellaIndexInDirtyFlush(meldArr);
+      if (isValidMeld(meldArr.toSpliced(pinellaI, 1, cardId))) {
+        removeCardFromHand();
+        handArr[0].push(...meldArr.splice(pinellaI, 1, cardId)); 
+        return 1; 
+      }
+      return 0;
+
+      function removeCardFromHand() {handArr[0] = handArr[0].filter(e=> e!=cardId)}
+    }
+
+    function tryPozzettoAndVictory() {
+      if (handArr[0].length) {return 0}
+      if (pozzettiArr.has(CP)) {
+        alert("Giocatore "+CP+", hai vinto!");
+        return 1;
+      } else if (t(pozzettiArr[0]) == "arr") {
+        handArr[0] = pozzettiArr[0];
+        pozzettiArr[0] = CP;
+        alert("Sei arrivato al primo pozzetto");
+        return 0;
+      } else if (t(pozzettiArr[1]) == "arr") {
+        handArr[0] = pozzettiArr[1];
+        pozzettiArr[1] = CP;
+        alert("Sei arrivato al secondo pozzetto");
+        return 0;
+      } else {
+        alert("Errore con i pozzetti");
+        return 1; 
+      }
+    }
+
+
+    // GAME ACTIONS: draw(pile|discards), meld, attach, discard
+    
+    function draw(sourceArr=pileArr) {
+      if (sourceArr == pileArr) {
+        handArr[0].push(pileArr.splice(0,1)[0]);
+        log += `draw(pile)→${pileArr[0]}; `;
+      } else if (sourceArr == discardsArr) {
+        handArr[0].push(...discardsArr.splice(0));
+        log += `draw(discards)→${discardsArr.join()}; `;
+      }
+    }
+
+
+    const tryMeld=()=> meld(Array.from(dqsa(".selected")).map(c=>c.id))
+    function meld(cardsArr) {
+      // check
+      if (!isValidMeld(cardsArr)) {return 0};
+      let zeroCardsLeftInHand = cardsArr.length==handArr[0].length;
+      if (hasPozzetto() && !hasBurraco() && zeroCardsLeftInHand) {
+        alert("Non puoi chiudere perché non hai ancora fatto un burraco");
+        return 0;
+      }
+      // do
+      tableArr[0].push(cardsArr);
+      cardsArr.forEach(c=> handArr[0].splice(handArr[0].indexOf(c),1));
+      // log
+      log += `meld(${cardsArr}); `;
+      return 1;
+      // then
+      // if !hand.length {takePozzetto()};
+    }
+
+    const _discard=()=> GM("please discard", dqsa("#p1h .card.selected"))
+    function discard(playerArr, cardId) {
+      let splice_pos = playerArr.indexOf(cardId); 
+      if (splice_pos == -1) {console.error("discard() failed to find " +cardId+ " in the provided playerArr"); return}
+      discardsArr.push(playerArr.splice(splice_pos, 1)[0]);
+      log += `discard(${cardId}); `;
+    }
+
+    // GAME CHECKS: hasPozzetto, hasBurraco, isValid{things}
+
+    const hasPozzetto=()=> pozzettiArr.has(CP)
+
+    const hasBurraco=()=> tableArr[0].find(arr=> arr.length>6) || 0
+
+    const invalidSet=(arr)=> arr.filter(c=> !s("A23456789XJQK☻").has(c[0]) || !s("♥♦♣♠01").has(c[1]) || !s("rb").has(c[2])).length;
+    const joksInCards=(arr)=> arr.filter(c=> a("☻0r ☻1r ☻0b ☻1b").indexOf(c) != -1);
+    const twosInCards=(arr)=> arr.filter(c=> a("2♥r 2♥b 2♦r 2♦b 2♣r 2♣b 2♠r 2♠b").indexOf(c) != -1);
+
+    function isValidMeld(cardsArr) {
+      if (cardsArr.length < 3 || invalidSet(cardsArr)) {return 0};
+      let ret = (isValidSet(cardsArr) || isValidFlush(cardsArr) || 0);
+      return ret;
+    }
+
+   function isValidSet(cardsArr) {
+      let ranks = cardsArr.map( c=> c[0]);
+      if (ranks.uniques().length==1) {return "clean set"} else
+      if (ranks.uniques().length==2) {
+        let [twos, joks] = s("2☻").map(i=> ranks.filter(r=> r==i));
+        let singlePinella = (twos.length==1 || joks.length==1);
+        if (singlePinella) {return "dirty set"} else {return 0};
+      }
+    }
+
+    function isValidFlush(cardsArr) {
+      let [ranks, suits] = [0,1].map(i=> cardsArr.map(c=> c[i]));
+      let checkRanks = "AKQJX98765432A".match(ranks.join(""))!=null;
+      if (checkRanks && suits.uniques().length==1) {return "clean flush"};
+      // count pinelle
+      let [jok, two] = [joksInCards(cardsArr).length, twosInCards(cardsArr).length];
+      // max 2 suits, max 1 jok, max 2 pinelle, ace can't be 2nd nor 2nd-to-last
+      if (suits.uniques()>2 || jok>1 || jok+two>2 ||
+        ranks[1]=="A" || ranks[cardsArr.length-2]=="A") {return false};
+      // check each bigram
+      let valid = cardsArr.slice(2).every((_,i)=> isValidTris(...cardsArr.slice(i, i+3)));
+      return valid ? "dirty flush" : false;
+    }
+
+    function pinellaIndexInDirtyFlush(cardsArr) {
+      let ranks = cardsArr.map(c=> c[0]);
+      let pinella = ranks.indexOf("☻");
+      if (pinella!=-1) {return pinella};
+      pinella = ranks.join("").match("322")?.index;
+      console.log("322", pinella);
+      if (pinella) {return pinella+2} else {return ranks.indexOf("2")};      
+    }
+
+    function isValidBi(c1, c2) {
+      let rr = c1[0] + c2[0];
+      if (a("☻2 2☻ 22").has(rr)) {return "twopinelle-checkbetter"};
+      let validRanks = a("AK KQ QJ JX X9 98 87 76 65 54 43 32 2A");
+      if (validRanks.has(rr) && c1[1]==c2[1])        {return "clean"} else      
+      if (c1[0]=="☻" && "AKQJX9876543".match(c2[0])) {return "withjok-inpos1"} else
+      if (c2[0]=="☻" && "AKQJX9876543".match(c1[0])) {return "withjok-inpos2"} else
+      if (c1[0]=="2" && "AKQJX9876543".match(c2[0])) {return "withtwo-inpos1"} else
+      if (c2[0]=="2" && "AKQJX9876543".match(c1[0])) {return "withtwo-inpos2"} else
+      return "bad";
+    }
+
+    function isValidTris(c1,c2,c3) {
+      let r1=c1[0], p1=(r1=="2" || r1=="☻"), s1=c1[1];
+      let r2=c2[0], p2=(r2=="2" || r2=="☻"), s2=c2[1];
+      let r3=c3[0], p3=(r3=="2" || r3=="☻"), s3=c3[1];
+      let R=r1+r2+r3, P=p1+p2+p3;
+      // bad if 3 pinelle, if no pinelle but with 2 seeds, if 1 pinella but other 2 cards have diff seeds
+      if (P==3 || (!P && s1!=s2) || (!P && s1!=s3) || (p1 && s2!=s3) || (p2 && s1!=s3) || (p3 && s1!=s2)) {return 0}
+      // hardcoded ordering
+      let bi = a("AK KQ QJ JX X9 98 87 76 65 54 43 32 2A");
+      let lr = a("AQ KJ QX J9 X8 97 86 75 64 53 42 3A");
+      // final checks
+      if (!P && "AKQJX9876543".match(R)) {return "clean"}
+      else if ((p1 && bi.has(r2+r3)) || (p2 && lr.has(r1+r3)) || (p3 && bi.has(r1+r2))) {return "dirty"}
+      else if (R.match(/((2|☻)2A|32(2|☻)|4(2|☻)2)/) /*[_2A, 32_, 4_2] 2 pinelle*/) {return "dirty"}
+      else {return 0};
+    }
+
+
+    // WEB-CARDS FUNCTIONS ************************************************************************
+
+    function _redrawCards() {
+      // PILE, DISCARDS, HANDS [selector, array, back/front, draggable/not]
+      [ ["#pile", [pileArr[0]], "b", 0], ["#discards", discardsArr, "f", 0], 
+        ["#p1h", handArr[0], "f", 1], ["#p2h", handArr[1], "b", 0], 
+      ].forEach(e=> {
+        let sel=e[0], arr=e[1], side=e[2], drag=e[3];
+        dqs(sel).reset();
+        if (arr) {arr.forEach(c=> dqs(sel).app(_card(c, side, drag)))};
+      })
+      // TABLES
+      let tables = [[dqs("#p1t"), tableArr[0]], [dqs("#p2t"), tableArr[1]]];
+      tables.forEach((el,i)=> { 
+        let wel=el[0], arr=el[1];
+        wel.reset();
+        arr.forEach(meld=> {
+          let currMeld = _div(a("p"+(i+1)+" meld wrapper vert"));
+          meld.forEach(c=> currMeld.app(_card(c)));
+          wel.app(currMeld);  
+        })
+      })
+    }
+    
+    function _redrawButtons(e) {
+      let _sel = dqsa(".selected");
+      let _mel = dqs("#meld-btn");
+      let _dis = dqs("#discard-btn");
+      let id = _sel.length==1? "#discard-btn": _sel.length>=3? "#meld-btn": 0;
+      // hide buttons
+      if (_sel.length!=1) _dis.style.display = "none";
+      if (_sel.length<3)  _mel.style.display = "none";
+      if (!id) {return}
+      // show buttons
+      let _btn = dqs(id);
+      _btn.style.display = "block";
+      // find cards-position
+      let firstCard = _sel[0].getBoundingClientRect();
+      let lastCard = _sel[_sel.length-1].getBoundingClientRect();
+      let cardsCenterX = (firstCard.x + lastCard.x + lastCard.width) / 2;
+      // calc new button-position
+      let buttonWidth = _btn.getBoundingClientRect().width; 
+      _btn.style.left = cardsCenterX - buttonWidth/2 + "px";
+      _btn.style.top = firstCard.y-30 + "px";
+    }
+
+
+    function _saveorder() {Array.from(dqsa("#p1h>.card")).forEach((c,i)=> handArr[0][i]=c.id)}
+    
+
+
+
+
+    
+
+
+
+    
+
+    //    ██ ███████       ███████ ██    ██ ███████ ███   ██ ████████ ███████
+    //    ██ ██            ██      ██    ██ ██      ████  ██    ██    ██     
+    //    ██ ███████       █████    ██  ██  █████   ██ ██ ██    ██    ███████
+    //    ██      ██       ██        ████   ██      ██  ████    ██         ██
+    // ████  ███████       ███████    ██    ███████ ██   ███    ██    ███████
+   
+    
+    const on=(events, callback)=> [...events].forEach(e=>document.addEventListener(e, callback)); 
+
+    on(["dragstart", "touchstart"], mark);
+    function mark(e) {
+      draggedCard = e.target.classList.contains("card")? e.target: null;
+      if (!draggedCard) {return};
+      draggedCard.classList.toggle("empty");
+    }
+
+    on(["dragenter", "touchmove"], swapIf)
+    function swapIf(e) {
+      if (e.type=="touchmove") {TOUCH = [e.touches[0].clientX, e.touches[0].clientY]}
+      let el = e.type=="touchmove"? document.elementFromPoint(e.touches[0].clientX, e.touches[0].clientY):
+        e.type=="dragenter"? e.target: 0
+      if (el && el.classList.contains("card") && el != draggedCard) {
+        swap(draggedCard, el);
+        _saveorder();
+      } 
+    }
+    function swap(card1, card2) {
+      let cards = dqsa(".card");
+      let pos1 = [...cards].indexOf(card1);
+      let pos2 = [...cards].indexOf(card2);
+      if (pos1 < pos2) {card2 = card2.nextSibling};
+      try {dqs("#p1h").moveBefore(card1, card2)}
+      catch {console.log(card1.id +" hover "+card2.id)};
+    }
+    
+    on(["dragend", "touchend", "touchcancel"], unmark);
+    function unmark(e) {draggedCard?.classList.remove("empty");}
+    
+    on(["dragend", "touchend"], e=>GM("please try attach", e));
+    dqs("#pile").addEventListener("click", e=>GM("please draw from", pileArr))
+    dqs("#discards").addEventListener("dblclick", e=>GM("please draw from", discardsArr))
+    dqs("#p1h").addEventListener("click", e=>GM("please select", e.target))
+
+
+
+
+    //██████   ██████  ██████  ██    ██ 
+    //██   ██ ██    ██ ██   ██  ██  ██  
+    //██████  ██    ██ ██   ██   ████   
+    //██   ██ ██    ██ ██   ██    ██    
+    //██████   ██████  ██████     ██    
+
+
+    // js
+    
+    GM("please evaluate pin", "123");
+
+    // meld(a("☻0b 8♣b 7♣r"));
+    
+
+  </script>
+</body></html>
