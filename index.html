@@ -1,5 +1,5 @@
 <!DOCType html><html>
-<head><meta charset="UTF-8"><title>Burraco 1.0</title></head>
+<head><meta charset="UTF-8"><title>Burraco 1.01</title></head>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
   /*      ██████ ███████ ███████     */
@@ -38,6 +38,7 @@
   #p1h, #p2h, #p1t, #p2t, #tbl {justify-content:center;}
   #p1t, #p2t {flex-grow:1;}
   #discard-btn, #meld-btn {position:absolute; display:none;}
+  #tbl.highlight {background:#fff; box-shadow:0 0 40pt #fff; position:relative; &:before {content:"Pesca"; position:absolute; top:-1.6rem; margin:auto;}}
 
   #pile:hover     {filter:drop-shadow(0 0 6pt #fff); position:relative; z-index:99;
     &:before {content:"Pesca dal mazzo";  position:absolute; top:-1.6rem; left:-1.8rem; width:100pt;}}
@@ -284,8 +285,13 @@
       function setState(newPlayer=CP, newState=CS) {
         if (!newPlayer || !newState) {return}
         CP=newPlayer; CS=newState;
+        if (newState=="draw") {
+          dqs("#tbl").classList.add("highlight");
+        } else {
+          dqs("#tbl").classList.remove("highlight");
+        }
         if (newState!="pin") {
-          dqs("#pin-overlay").style.display="none"
+          dqs("#pin-overlay").style.display="none";
         } else {
           setTimeout(()=> {
             dqs("#pin-input").placeholder = "Enter P"+newPlayer+" pin";
@@ -293,6 +299,7 @@
             [handArr, tableArr].forEach(arr=> arr.push(...arr.splice(0,1))); 
           }, 500)
         }
+        
         _redrawCards();
         _redrawButtons();
       }
